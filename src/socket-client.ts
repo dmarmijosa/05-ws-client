@@ -1,61 +1,74 @@
 import { Manager, Socket } from "socket.io-client";
 
-let socket: Socket;
-export const connectToServer = (token:string) => {
-  const manager = new Manager("http://localhost:3000/socket.io/socket.io.js",{
+let activeSocket: Socket | undefined;
+
+export const connectToServer = (token: string) => {
+  activeSocket?.removeAllListeners();
+  activeSocket?.disconnect();
+
+  const manager = new Manager("http://localhost:3000", {
+    autoConnect: false,
     extraHeaders: {
       hola: "mundo",
       authentication: token,
     },
   });
-  socket?.removeAllListeners();
-  socket = manager.socket("/");
-  addListener();
+  const socket = manager.socket("/");
+  activeSocket = socket;
+  addListeners(socket);
+  socket.connect();
 };
 
-const addListener = () => {
-  const serverStatusLabel = document.querySelector("#server-status")!;
-  const ul = document.querySelector<HTMLUListElement>("#clients-ul")!;
+export const sendMessage = (message: string): boolean => {
+  if (!activeSocket?.connected || !message.trim()) return false;
+  activeSocket.emit("message-from-client", {
+    id: "John Doe",
+    message,
+  });
+  return true;
+};
 
-  const messageForm = document.querySelector<HTMLFormElement>("#message-form")!;
-  const messageInput =
-    document.querySelector<HTMLInputElement>("#message-input")!;
-  const messagesUl = document.querySelector<HTMLUListElement>("#messages-ul")!;
+const addListeners = (socket: Socket) => {
+  const serverStatusLabel = document.querySelector<HTMLElement>("#server-status")!;
+  const clientsList = document.querySelector<HTMLUListElement>("#clients-ul")!;
+  const messagesList = document.querySelector<HTMLUListElement>("#messages-ul")!;
+
+  serverStatusLabel.textContent = "connecting";
+  clientsList.replaceChildren();
+  messagesList.replaceChildren();
+
+  const markOffline = () => {
+    serverStatusLabel.textContent = "offline";
+    clientsList.replaceChildren();
+  };
 
   socket.on("connect", () => {
-    serverStatusLabel.innerHTML = "online";
+    serverStatusLabel.textContent = "online";
+  });
+  socket.on("disconnect", markOffline);
+  socket.on("connect_error", markOffline);
+
+  socket.on("clients-updated", (clients: unknown) => {
+    if (!Array.isArray(clients) || !clients.every((clientId) => typeof clientId === "string")) return;
+    const clientItems = clients.map((clientId) => {
+      const clientItem = document.createElement("li");
+      clientItem.textContent = clientId;
+      return clientItem;
+    });
+    clientsList.replaceChildren(...clientItems);
   });
 
-  socket.on("disconnect", () => {
-    serverStatusLabel.innerHTML = "offline";
-  });
+  socket.on("message-from-server", (payload: unknown) => {
+    if (!payload || typeof payload !== "object" || !("fullName" in payload) ||
+        !("message" in payload) || typeof payload.fullName !== "string" ||
+        typeof payload.message !== "string") return;
 
-  socket.on("clients-updated", (clients: string[]) => {
-    let clienteHtml = "";
-    clients.forEach((clientId) => {
-      clienteHtml += `
-        <li>${clientId}</li>`;
-    });
-    ul.innerHTML = clienteHtml;
-  });
-  messageForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (messageInput.value.trim().length <= 0) return;
-    socket.emit("message-from-client", {
-      id: "John Doe",
-      message: messageInput.value,
-    });
-    messageInput.value = "";
-  });
-  
-  socket.on("message-from-server", (payload: { fullName: string; message: string }) => {
-    const newMessage = document.createElement("li");
-    const fullName = payload.fullName;
-    const message = payload.message;
-    newMessage.innerHTML = `
-      <strong>${fullName}</strong>
-      <span>${message}</span>
-    `;
-    messagesUl.append(newMessage);
+    const messageItem = document.createElement("li");
+    const senderName = document.createElement("strong");
+    senderName.textContent = payload.fullName;
+    const messageText = document.createElement("span");
+    messageText.textContent = payload.message;
+    messageItem.append(senderName, document.createTextNode(" "), messageText);
+    messagesList.append(messageItem);
   });
 };
