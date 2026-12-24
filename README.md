@@ -13,4 +13,6 @@ npm ci
 npm run dev
 ```
 
-`npm run build` comprueba TypeScript y genera la compilación. Se necesita un servidor local compatible para probar el intercambio de mensajes. No se ha validado esa integración aquí. Es un ejercicio local, no una aplicación preparada para exponer en una red pública: se deben revisar la conexión, autenticación y representación de mensajes antes de utilizarlo con datos reales.
+`npm run build` comprueba TypeScript y genera la compilación. Se necesita un servidor local compatible para probar el intercambio de mensajes. El botón Connect sustituye la conexión anterior y evita duplicar los manejadores del formulario. Si no hay conexión, los mensajes pendientes permanecen en la entrada. Los identificadores y mensajes recibidos se muestran como texto, sin interpretar HTML.
+
+La comprobación local utiliza un servidor Socket.IO 4 de prueba con los eventos `clients-updated`, `message-from-client` y `message-from-server`. El servidor original no está incluido. Se conserva la cabecera de autenticación del ejemplo; no se verifica un JWT real ni existe control de acceso en este cliente. Es un ejercicio local, no una aplicación preparada para exponer en una red pública.

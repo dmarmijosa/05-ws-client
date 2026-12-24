@@ -1,4 +1,4 @@
-import { connectToServer } from "./socket-client";
+import { connectToServer, sendMessage } from "./socket-client";
 import "./style.css";
 
 document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
@@ -7,7 +7,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     <input id="jwt-token" placeholder="Json Web Token"/>
     <button id="btn-connect">Connect</button>
     <hr/>
-    <span id='server-status'>offline</span>
+    <span id='server-status' role='status'>offline</span>
     <ul id='clients-ul'>
     </ul>
 
@@ -19,10 +19,17 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     <ul id='messages-ul'></ul>
   </div>
 `;
-//connectToServer();
-const imputJwt= document.querySelector<HTMLInputElement>("#jwt-token")!;
-const btnConnect= document.querySelector<HTMLButtonElement>("#btn-connect")!;
-btnConnect.addEventListener("click", ()=>{
-  if(imputJwt.value.trim().length <= 0) return;
-  connectToServer(imputJwt.value);
-})
+const tokenInput = document.querySelector<HTMLInputElement>("#jwt-token")!;
+const connectButton = document.querySelector<HTMLButtonElement>("#btn-connect")!;
+connectButton.addEventListener("click", () => {
+  const token = tokenInput.value.trim();
+  if (!token) return;
+  connectToServer(token);
+});
+
+const messageForm = document.querySelector<HTMLFormElement>("#message-form")!;
+const messageInput = document.querySelector<HTMLInputElement>("#message-input")!;
+messageForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (sendMessage(messageInput.value)) messageInput.value = "";
+});
